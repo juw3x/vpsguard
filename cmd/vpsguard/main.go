@@ -20,6 +20,7 @@ func main() {
 		modulesFlag = flag.String("modules", "linux,docker,web", "Comma-separated modules to run (linux,docker,web)")
 		jsonOut     = flag.String("json", "", "Write JSON report to file (use '-' for stdout)")
 		htmlOut     = flag.String("html", "", "Write self-contained HTML report to file")
+		fixOut      = flag.String("fix-script", "", "Generate a reviewable bash remediation script")
 		showAll     = flag.Bool("all", false, "Show passed and skipped checks in terminal output")
 		noColor     = flag.Bool("no-color", false, "Disable ANSI colors in terminal output")
 		failUnder   = flag.Int("fail-under", 0, "Exit with code 1 if security score is below this threshold (for CI/CD)")
@@ -94,7 +95,17 @@ func main() {
 			os.Exit(2)
 		}
 		if *jsonOut != "-" {
-			fmt.Printf("  Saved HTML report -> %s\n\n", *htmlOut)
+			fmt.Printf("  Saved HTML report -> %s\n", *htmlOut)
+		}
+	}
+
+	if *fixOut != "" {
+		if err := writeFixFile(*fixOut, rep); err != nil {
+			fmt.Fprintf(os.Stderr, "error writing fix script: %v\n", err)
+			os.Exit(2)
+		}
+		if *jsonOut != "-" {
+			fmt.Printf("  Saved remediation script -> %s\n", *fixOut)
 		}
 	}
 
@@ -130,4 +141,13 @@ func writeHTMLFile(path string, rep audit.Report) error {
 	}
 	defer f.Close()
 	return report.WriteHTML(f, rep)
+}
+
+func writeFixFile(path string, rep audit.Report) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return report.WriteFixScript(f, rep)
 }
