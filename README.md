@@ -1,54 +1,62 @@
 # vpsguard
 
-**Fast, zero-dependency security auditor for Linux VPS & Docker hosts.**
+[![CI & Release](https://github.com/juw3x/vpsguard/actions/workflows/release.yml/badge.svg)](https://github.com/juw3x/vpsguard/actions/workflows/release.yml)
+[![Latest Release](https://img.shields.io/github/v/release/juw3x/vpsguard)](https://github.com/juw3x/vpsguard/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Single static Go binary. Read-only by design. Scans your server in under 2 seconds, scores it **0–100**, highlights real-world misconfigurations (like Docker silently bypassing UFW), and outputs copy-pasteable remediation commands — in your terminal, JSON, or a sleek dark-mode HTML report.
+**Fast, zero-dependency security auditor for Linux VPS, Docker & Web/TLS hosts.**
+
+Single static Go binary. Read-only by design. Scans your server in under 2 seconds, scores it **0–100**, catches high-impact misconfigurations (like Docker silently bypassing UFW or `sshd_config.d/` overrides), and outputs copy-pasteable remediation commands — in your terminal, JSON, dark-mode HTML, or a reviewable bash script.
 
 ---
 
-## Why `vpsguard`?
+## Checks Included
 
-Most Linux security scanners are either massive enterprise suites or 15-year-old shell scripts that dump 400 lines of noise. `vpsguard` focuses on the **high-impact misconfigurations that actually get VPS servers compromised**:
-
-- **Linux VPS Hardening**
-  - **SSH**: `PermitRootLogin`, `PasswordAuthentication`, `PermitEmptyPasswords`, `MaxAuthTries`, `X11Forwarding` (properly parses `/etc/ssh/sshd_config.d/*.conf` drop-in precedence).
-  - **Firewall**: UFW, `firewalld`, `nftables`, `iptables` status & default incoming policy.
+- **Linux VPS (`linux`)**
+  - **SSH**: `PermitRootLogin`, `PasswordAuthentication`, `PermitEmptyPasswords`, `MaxAuthTries`, `X11Forwarding` (handles `/etc/ssh/sshd_config.d/*.conf` drop-in precedence).
+  - **Firewall**: UFW (including default incoming policy), `firewalld`, `nftables`, `iptables`.
   - **Exposed Ports**: Detects databases/caches (`PostgreSQL`, `MySQL`, `Redis`, `MongoDB`, `Elasticsearch`, `Docker TCP 2375`) bound to `0.0.0.0` / `::`.
-  - **Users & Auth**: Non-root `UID 0` accounts, empty passwords in `/etc/shadow`, `/etc/shadow` permissions, blanket `NOPASSWD: ALL` sudoers rules.
-  - **Bruteforce Protection**: Checks for active `fail2ban`, `crowdsec`, or `sshguard`.
-  - **System Updates**: Checks `unattended-upgrades` / `dnf-automatic`.
+  - **Users & Auth**: Non-root `UID 0` accounts, empty passwords in `/etc/shadow`, `/etc/shadow` permissions, `NOPASSWD: ALL` sudoers rules.
+  - **Bruteforce & Updates**: Active `fail2ban`/`crowdsec`/`sshguard`, `unattended-upgrades`/`dnf-automatic`.
   - **Kernel Hardening**: `tcp_syncookies`, full ASLR (`randomize_va_space`), ICMP redirects.
-- **Docker Security**
-  - **UFW Bypass Detection**: Flags container ports published on `0.0.0.0` (which silently bypass UFW via iptables!).
+- **Docker (`docker`)**
+  - **UFW Bypass Detection**: Flags container ports published on `0.0.0.0` (which bypass UFW via iptables).
   - **Host Escape Vectors**: `--privileged` containers, `/var/run/docker.sock` mounts, `host` network/PID/IPC namespaces.
   - **Container Hygiene**: Containers running as `root`, missing memory limits, `daemon.json` log rotation & `no-new-privileges`.
-  - **Secret Leakage**: Flags sensitive variable names (`PASSWORD`, `SECRET`, `TOKEN`, `API_KEY`) in container env — **without ever printing secret values**.
+  - **Secret Leakage**: Flags sensitive variable names (`PASSWORD`, `SECRET`, `TOKEN`, `API_KEY`) in container env — **without ever printing values**.
+- **Web & TLS (`web`)**
+  - **Nginx**: Detects deprecated `SSLv3` / `TLSv1` / `TLSv1.1` protocols and missing `server_tokens off`.
+  - **Let's Encrypt**: Checks `/etc/letsencrypt/live/*/fullchain.pem` for expired or expiring (< 14 days) certificates.
 
 ---
 
 ## Quick Start
+
+### Install latest binary (Linux / macOS)
+```bash
+curl -fsSL https://raw.githubusercontent.com/juw3x/vpsguard/main/install.sh | sudo sh
+sudo vpsguard
+```
 
 ### Build from source
 ```bash
 git clone https://github.com/juw3x/vpsguard.git
 cd vpsguard
 go build -o vpsguard ./cmd/vpsguard
-
-# Run full audit on a Linux VPS
 sudo ./vpsguard
 ```
 
-### Generate HTML & JSON reports
+### Generate HTML, JSON & remediation script
 ```bash
-sudo ./vpsguard --html audit-report.html --json audit-report.json
+sudo ./vpsguard --html audit-report.html --json audit-report.json --fix-script fix.sh
 ```
 
-### Preview without a Linux server (Demo mode)
+### Preview on any OS (Demo mode)
 ```bash
 ./vpsguard --demo --html demo-report.html
 ```
 
-### Use in CI/CD (fail pipeline if score < 80)
+### CI/CD gate (exit 1 if score < 80)
 ```bash
 sudo ./vpsguard --fail-under 80 --json -
 ```
@@ -59,9 +67,10 @@ sudo ./vpsguard --fail-under 80 --json -
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--modules` | `linux,docker` | Comma-separated modules (`linux`, `docker`) |
+| `--modules` | `linux,docker,web` | Comma-separated modules (`linux`, `docker`, `web`) |
 | `--html <file>` | — | Export self-contained dark-mode HTML report |
 | `--json <file>` | — | Export JSON report (use `-` for stdout) |
+| `--fix-script <file>` | — | Generate reviewable bash remediation script |
 | `--all` | `false` | Show passed & skipped checks in terminal output |
 | `--fail-under <n>` | `0` | Exit with code `1` if score is below `<n>` |
 | `--no-color` | `false` | Disable ANSI terminal colors |
@@ -74,17 +83,11 @@ sudo ./vpsguard --fail-under 80 --json -
 
 - [x] Linux VPS core checks (SSH, Firewall, Ports, Users, Bruteforce, Updates, Kernel)
 - [x] Docker daemon & container checks (UFW bypass, `docker.sock`, privileged, env secrets, limits)
-- [x] Terminal, JSON & self-contained HTML reports
-- [ ] Web & TLS module (Nginx / Caddy config, TLS versions, certificate expiry, security headers)
-- [ ] `--fix` interactive hardening script generator
+- [x] Web & TLS checks (Nginx TLS protocols, `server_tokens`, Let's Encrypt cert expiry)
+- [x] Terminal, JSON, HTML reports & `--fix-script` remediation generator
+- [ ] Caddy & Traefik security checks
 - [ ] Multi-server fleet mode (SSH inventory scan + consolidated dashboard)
 
----
+## Contributing & License
 
-## Need Production Hardening or a Full Audit?
-
-If you run production VPS / Docker infrastructure and want hands-on hardening, migration from expensive cloud bills, or automated monitoring setup — open an issue or reach out via GitHub profile.
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under MIT — see [LICENSE](LICENSE).
