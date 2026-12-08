@@ -38,6 +38,7 @@ const (
 	CategoryUpdates    Category = "System Updates"
 	CategoryKernel     Category = "Kernel Hardening"
 	CategoryDocker     Category = "Docker"
+	CategoryWeb        Category = "Web & TLS"
 )
 
 // Finding is the result of a single security check.

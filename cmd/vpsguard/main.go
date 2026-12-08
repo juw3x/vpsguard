@@ -9,6 +9,7 @@ import (
 	"github.com/juw3x/vpsguard/internal/audit"
 	"github.com/juw3x/vpsguard/internal/checks/docker"
 	"github.com/juw3x/vpsguard/internal/checks/linux"
+	"github.com/juw3x/vpsguard/internal/checks/web"
 	"github.com/juw3x/vpsguard/internal/report"
 )
 
@@ -16,7 +17,7 @@ var version = "v0.1.0"
 
 func main() {
 	var (
-		modulesFlag = flag.String("modules", "linux,docker", "Comma-separated modules to run (linux,docker)")
+		modulesFlag = flag.String("modules", "linux,docker,web", "Comma-separated modules to run (linux,docker,web)")
 		jsonOut     = flag.String("json", "", "Write JSON report to file (use '-' for stdout)")
 		htmlOut     = flag.String("html", "", "Write self-contained HTML report to file")
 		showAll     = flag.Bool("all", false, "Show passed and skipped checks in terminal output")
@@ -58,6 +59,7 @@ func main() {
 			linux.KernelChecker{},
 			docker.DaemonChecker{},
 			docker.ContainersChecker{},
+			web.TLSChecker{},
 		}
 		rep = audit.Run(audit.NewRealSys(), checkers, audit.Options{
 			Version: version,
