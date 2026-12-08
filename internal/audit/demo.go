@@ -1,0 +1,131 @@
+package audit
+
+import "time"
+
+// DemoReport returns a realistic sample report so users can preview
+// terminal, JSON, and HTML output on any OS without a live Linux VPS.
+func DemoReport(version string) Report {
+	findings := []Finding{
+		{
+			ID:          "SSH-001",
+			Category:    CategorySSH,
+			Title:       "Root SSH login enabled",
+			Status:      StatusFail,
+			Severity:    SeverityCritical,
+			Description: "PermitRootLogin is set to 'yes', allowing direct root authentication over SSH.",
+			Evidence:    "/etc/ssh/sshd_config: PermitRootLogin yes",
+			Remediation: "sudo sed -i 's/^#*PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config && sudo systemctl reload sshd",
+		},
+		{
+			ID:          "SSH-002",
+			Category:    CategorySSH,
+			Title:       "SSH password authentication disabled",
+			Status:      StatusPass,
+			Severity:    SeverityHigh,
+			Description: "PasswordAuthentication is set to 'no'. Only SSH keys are accepted.",
+			Evidence:    "/etc/ssh/sshd_config: PasswordAuthentication no",
+		},
+		{
+			ID:          "FW-001",
+			Category:    CategoryFirewall,
+			Title:       "Host firewall is active (UFW)",
+			Status:      StatusPass,
+			Severity:    SeverityCritical,
+			Description: "UFW is active with default incoming policy set to deny.",
+			Evidence:    "Status: active | Default: deny (incoming), allow (outgoing)",
+		},
+		{
+			ID:          "NET-001",
+			Category:    CategoryNetwork,
+			Title:       "Database port exposed on all interfaces",
+			Status:      StatusFail,
+			Severity:    SeverityCritical,
+			Description: "PostgreSQL (5432) and Redis (6379) are bound to 0.0.0.0 instead of 127.0.0.1.",
+			Evidence:    "0.0.0.0:5432 (postgres), 0.0.0.0:6379 (redis-server)",
+			Remediation: "Bind databases to 127.0.0.1 or a private Docker network; restrict external access via firewall.",
+		},
+		{
+			ID:          "BF-001",
+			Category:    CategoryBruteforce,
+			Title:       "No bruteforce protection active",
+			Status:      StatusWarn,
+			Severity:    SeverityMedium,
+			Description: "Neither fail2ban, crowdsec, nor sshguard is running.",
+			Evidence:    "fail2ban: inactive, crowdsec: not installed",
+			Remediation: "sudo apt update && sudo apt install -y fail2ban && sudo systemctl enable --now fail2ban",
+		},
+		{
+			ID:          "UPD-001",
+			Category:    CategoryUpdates,
+			Title:       "Automatic security updates enabled",
+			Status:      StatusPass,
+			Severity:    SeverityMedium,
+			Description: "unattended-upgrades is installed and active.",
+			Evidence:    "systemctl is-active unattended-upgrades -> active",
+		},
+		{
+			ID:          "KRN-001",
+			Category:    CategoryKernel,
+			Title:       "TCP SYN cookies enabled",
+			Status:      StatusPass,
+			Severity:    SeverityLow,
+			Description: "net.ipv4.tcp_syncookies is set to 1 to mitigate SYN flood attacks.",
+			Evidence:    "net.ipv4.tcp_syncookies = 1",
+		},
+		{
+			ID:          "DOC-002",
+			Category:    CategoryDocker,
+			Title:       "Docker port published on 0.0.0.0 (bypasses UFW)",
+			Status:      StatusFail,
+			Severity:    SeverityHigh,
+			Description: "Docker manipulates iptables directly and bypasses UFW rules when publishing ports on 0.0.0.0.",
+			Evidence:    "container 'app-postgres' exposes 0.0.0.0:5432->5432/tcp; container 'n8n' exposes 0.0.0.0:5678->5678/tcp",
+			Remediation: "Publish internal ports on localhost only: -p 127.0.0.1:5678:5678 (and place Caddy/Nginx in front).",
+		},
+		{
+			ID:          "DOC-004",
+			Category:    CategoryDocker,
+			Title:       "Container mounts Docker socket",
+			Status:      StatusFail,
+			Severity:    SeverityCritical,
+			Description: "Mounting /var/run/docker.sock gives the container full root-equivalent control over the host.",
+			Evidence:    "container 'portainer-agent' mounts /var/run/docker.sock",
+			Remediation: "Avoid mounting docker.sock or route access through a restricted docker-socket-proxy.",
+		},
+		{
+			ID:          "DOC-006",
+			Category:    CategoryDocker,
+			Title:       "Potential secrets in container environment variables",
+			Status:      StatusWarn,
+			Severity:    SeverityMedium,
+			Description: "Sensitive variable names detected in container env (visible via docker inspect).",
+			Evidence:    "container 'api-backend': [DATABASE_PASSWORD, STRIPE_SECRET_KEY, JWT_SECRET]",
+			Remediation: "Use Docker secrets or mounted read-only secret files (0400) instead of plain environment variables.",
+		},
+		{
+			ID:          "DOC-007",
+			Category:    CategoryDocker,
+			Title:       "Containers running without memory limits",
+			Status:      StatusWarn,
+			Severity:    SeverityLow,
+			Description: "Unbounded containers can exhaust host RAM and trigger OOM kills of critical services.",
+			Evidence:    "containers without Memory limit: api-backend, n8n",
+			Remediation: "Set memory limits in docker-compose.yml (deploy.resources.limits.memory) or --memory flag.",
+		},
+	}
+
+	return Report{
+		Version:     version,
+		GeneratedAt: time.Now().UTC(),
+		Host: HostInfo{
+			Hostname: "prod-vps-eu-01.example.com",
+			OS:       "Ubuntu 24.04.1 LTS",
+			Kernel:   "6.8.0-45-generic",
+			Arch:     "amd64",
+			IsRoot:   true,
+			DemoMode: true,
+		},
+		Summary:  CalculateSummary(findings),
+		Findings: findings,
+	}
+}

@@ -1,0 +1,7 @@
+# Binaries & build artifacts
+/vpsguard
+/vpsguard.exe
+/dist/
+*.html
+*.json
+!testdata/*.json
