@@ -8,6 +8,10 @@
 
 Single static Go binary. Read-only by design. Scans your server in under 2 seconds, scores it **0–100**, catches high-impact misconfigurations (like Docker silently bypassing UFW or `sshd_config.d/` overrides), and outputs copy-pasteable remediation commands — in your terminal, JSON, dark-mode HTML, or a reviewable bash script.
 
+<p align="center">
+  <img src="docs/preview.svg" alt="vpsguard CLI preview" width="840" />
+</p>
+
 ---
 
 ## Checks Included
