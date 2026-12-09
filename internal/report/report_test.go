@@ -44,4 +44,14 @@ func TestReporters_JSON_HTML_FixScript(t *testing.T) {
 	if !strings.HasPrefix(fixStr, "#!/usr/bin/env bash") || !strings.Contains(fixStr, "SSH-001") {
 		t.Errorf("fix script missing header or SSH-001 remediation")
 	}
+
+	// Markdown
+	var mdBuf bytes.Buffer
+	if err := WriteMarkdown(&mdBuf, rep); err != nil {
+		t.Fatalf("WriteMarkdown failed: %v", err)
+	}
+	mdStr := mdBuf.String()
+	if !strings.Contains(mdStr, "# vpsguard Security Report") || !strings.Contains(mdStr, "| Status |") {
+		t.Errorf("markdown report missing expected table")
+	}
 }

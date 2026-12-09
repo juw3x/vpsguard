@@ -20,7 +20,7 @@ Single static Go binary. Read-only by design. Scans your server in under 2 secon
   - **SSH**: `PermitRootLogin`, `PasswordAuthentication`, `PermitEmptyPasswords`, `MaxAuthTries`, `X11Forwarding` (handles `/etc/ssh/sshd_config.d/*.conf` drop-in precedence).
   - **Firewall**: UFW (including default incoming policy), `firewalld`, `nftables`, `iptables`.
   - **Exposed Ports**: Detects databases/caches (`PostgreSQL`, `MySQL`, `Redis`, `MongoDB`, `Elasticsearch`, `Docker TCP 2375`) bound to `0.0.0.0` / `::`.
-  - **Users & Auth**: Non-root `UID 0` accounts, empty passwords in `/etc/shadow`, `/etc/shadow` permissions, `NOPASSWD: ALL` sudoers rules.
+  - **Users & Cron**: Non-root `UID 0` accounts, empty passwords in `/etc/shadow`, `/etc/shadow` permissions, `NOPASSWD: ALL` sudoers rules, world-writable system cron files.
   - **Bruteforce & Updates**: Active `fail2ban`/`crowdsec`/`sshguard`, `unattended-upgrades`/`dnf-automatic`.
   - **Kernel Hardening**: `tcp_syncookies`, full ASLR (`randomize_va_space`), ICMP redirects.
 - **Docker (`docker`)**
@@ -30,7 +30,21 @@ Single static Go binary. Read-only by design. Scans your server in under 2 secon
   - **Secret Leakage**: Flags sensitive variable names (`PASSWORD`, `SECRET`, `TOKEN`, `API_KEY`) in container env — **without ever printing values**.
 - **Web & TLS (`web`)**
   - **Nginx**: Detects deprecated `SSLv3` / `TLSv1` / `TLSv1.1` protocols and missing `server_tokens off`.
+  - **Caddy**: Flags `auto_https off`, public `http://` blocks, and missing `HSTS` / `X-Content-Type-Options` headers.
   - **Let's Encrypt**: Checks `/etc/letsencrypt/live/*/fullchain.pem` for expired or expiring (< 14 days) certificates.
+
+---
+
+## Why `vpsguard` vs Lynis?
+
+| | `vpsguard` | Lynis |
+| :--- | :--- | :--- |
+| **Runtime** | Single static Go binary (~5 MB, zero deps) | Shell script suite |
+| **Scan time** | < 2 seconds | 30–90 seconds |
+| **Docker UFW bypass (`0.0.0.0`)** | Built-in | Not checked |
+| **Docker env secret keys & `docker.sock`** | Built-in | Partial |
+| **Reports** | Terminal, JSON, Dark HTML, Markdown, `--fix-script` | Text log / paid enterprise |
+| **Best for** | Fast VPS & Docker triage + CI gates | Deep enterprise compliance |
 
 ---
 
@@ -73,6 +87,7 @@ sudo ./vpsguard --fail-under 80 --json -
 |------|---------|-------------|
 | `--modules` | `linux,docker,web` | Comma-separated modules (`linux`, `docker`, `web`) |
 | `--html <file>` | — | Export self-contained dark-mode HTML report |
+| `--md <file>` | — | Export GitHub-flavored Markdown report |
 | `--json <file>` | — | Export JSON report (use `-` for stdout) |
 | `--fix-script <file>` | — | Generate reviewable bash remediation script |
 | `--all` | `false` | Show passed & skipped checks in terminal output |
@@ -87,9 +102,10 @@ sudo ./vpsguard --fail-under 80 --json -
 
 - [x] Linux VPS core checks (SSH, Firewall, Ports, Users, Bruteforce, Updates, Kernel)
 - [x] Docker daemon & container checks (UFW bypass, `docker.sock`, privileged, env secrets, limits)
-- [x] Web & TLS checks (Nginx TLS protocols, `server_tokens`, Let's Encrypt cert expiry)
-- [x] Terminal, JSON, HTML reports & `--fix-script` remediation generator
-- [ ] Caddy & Traefik security checks
+- [x] Web & TLS checks (Nginx, Caddyfile, Let's Encrypt cert expiry)
+- [x] Terminal, JSON, HTML, Markdown reports & `--fix-script` remediation generator
+- [ ] Podman container audit support ([#3](https://github.com/juw3x/vpsguard/issues/3))
+- [ ] SARIF output for GitHub Code Scanning ([#4](https://github.com/juw3x/vpsguard/issues/4))
 - [ ] Multi-server fleet mode (SSH inventory scan + consolidated dashboard)
 
 ## Contributing & License

@@ -20,6 +20,7 @@ func main() {
 		modulesFlag = flag.String("modules", "linux,docker,web", "Comma-separated modules to run (linux,docker,web)")
 		jsonOut     = flag.String("json", "", "Write JSON report to file (use '-' for stdout)")
 		htmlOut     = flag.String("html", "", "Write self-contained HTML report to file")
+		mdOut       = flag.String("md", "", "Write GitHub-flavored Markdown report to file")
 		fixOut      = flag.String("fix-script", "", "Generate a reviewable bash remediation script")
 		showAll     = flag.Bool("all", false, "Show passed and skipped checks in terminal output")
 		noColor     = flag.Bool("no-color", false, "Disable ANSI colors in terminal output")
@@ -55,12 +56,14 @@ func main() {
 			linux.FirewallChecker{},
 			linux.PortsChecker{},
 			linux.UsersChecker{},
+			linux.CronChecker{},
 			linux.BruteforceChecker{},
 			linux.UpdatesChecker{},
 			linux.KernelChecker{},
 			docker.DaemonChecker{},
 			docker.ContainersChecker{},
 			web.TLSChecker{},
+			web.CaddyChecker{},
 		}
 		rep = audit.Run(audit.NewRealSys(), checkers, audit.Options{
 			Version: version,
@@ -96,6 +99,16 @@ func main() {
 		}
 		if *jsonOut != "-" {
 			fmt.Printf("  Saved HTML report -> %s\n", *htmlOut)
+		}
+	}
+
+	if *mdOut != "" {
+		if err := writeMDFile(*mdOut, rep); err != nil {
+			fmt.Fprintf(os.Stderr, "error writing Markdown file: %v\n", err)
+			os.Exit(2)
+		}
+		if *jsonOut != "-" {
+			fmt.Printf("  Saved Markdown report -> %s\n", *mdOut)
 		}
 	}
 
@@ -141,6 +154,15 @@ func writeHTMLFile(path string, rep audit.Report) error {
 	}
 	defer f.Close()
 	return report.WriteHTML(f, rep)
+}
+
+func writeMDFile(path string, rep audit.Report) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return report.WriteMarkdown(f, rep)
 }
 
 func writeFixFile(path string, rep audit.Report) error {
