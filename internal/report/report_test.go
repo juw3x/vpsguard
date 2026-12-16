@@ -54,4 +54,17 @@ func TestReporters_JSON_HTML_FixScript(t *testing.T) {
 	if !strings.Contains(mdStr, "# vpsguard Security Report") || !strings.Contains(mdStr, "| Status |") {
 		t.Errorf("markdown report missing expected table")
 	}
+
+	// SARIF 2.1.0
+	var sarifBuf bytes.Buffer
+	if err := WriteSARIF(&sarifBuf, rep); err != nil {
+		t.Fatalf("WriteSARIF failed: %v", err)
+	}
+	var sarifDecoded sarifLog
+	if err := json.Unmarshal(sarifBuf.Bytes(), &sarifDecoded); err != nil {
+		t.Fatalf("invalid SARIF JSON: %v", err)
+	}
+	if sarifDecoded.Version != "2.1.0" || len(sarifDecoded.Runs) != 1 || len(sarifDecoded.Runs[0].Results) == 0 {
+		t.Errorf("unexpected SARIF output: %+v", sarifDecoded)
+	}
 }
