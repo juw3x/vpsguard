@@ -45,19 +45,24 @@ var secretEnvKeywords = []string{
 }
 
 func (ContainersChecker) Run(sys audit.Sys) []audit.Finding {
-	if _, err := sys.LookPath("docker"); err != nil {
-		return nil // DaemonChecker already reports DOC-000
+	runtimeBin := ""
+	if _, err := sys.LookPath("docker"); err == nil {
+		runtimeBin = "docker"
+	} else if _, err := sys.LookPath("podman"); err == nil {
+		runtimeBin = "podman"
+	} else {
+		return nil // Neither Docker nor Podman installed
 	}
 
-	psOut, err := sys.RunCommand("docker", "ps", "-q")
+	psOut, err := sys.RunCommand(runtimeBin, "ps", "-q")
 	if err != nil {
 		return []audit.Finding{{
 			ID:          "DOC-000",
 			Category:    audit.CategoryDocker,
-			Title:       "Could not query Docker daemon",
+			Title:       "Could not query " + runtimeBin + " daemon",
 			Status:      audit.StatusSkip,
 			Severity:    audit.SeverityInfo,
-			Description: "Failed to run 'docker ps -q' (daemon stopped or current user lacks docker permission).",
+			Description: "Failed to run '" + runtimeBin + " ps -q' (daemon stopped or insufficient permissions).",
 			Evidence:    psOut,
 		}}
 	}
@@ -73,23 +78,23 @@ func (ContainersChecker) Run(sys audit.Sys) []audit.Finding {
 		return []audit.Finding{{
 			ID:          "DOC-002",
 			Category:    audit.CategoryDocker,
-			Title:       "No running Docker containers",
+			Title:       "No running " + runtimeBin + " containers",
 			Status:      audit.StatusPass,
 			Severity:    audit.SeverityInfo,
-			Description: "Docker daemon is accessible and has no running containers to audit.",
+			Description: runtimeBin + " is accessible and has no running containers to audit.",
 		}}
 	}
 
 	args := append([]string{"inspect"}, ids...)
-	inspectOut, err := sys.RunCommand("docker", args...)
+	inspectOut, err := sys.RunCommand(runtimeBin, args...)
 	if err != nil {
 		return []audit.Finding{{
 			ID:          "DOC-000",
 			Category:    audit.CategoryDocker,
-			Title:       "Failed to inspect running containers",
+			Title:       "Failed to inspect running " + runtimeBin + " containers",
 			Status:      audit.StatusSkip,
 			Severity:    audit.SeverityInfo,
-			Description: "docker inspect returned an error.",
+			Description: runtimeBin + " inspect returned an error.",
 			Evidence:    inspectOut,
 		}}
 	}
@@ -141,17 +146,17 @@ func analyzeContainers(containers []inspectContainer) []audit.Finding {
 			privileged = append(privileged, name)
 		}
 
-		// Docker socket mount
+		// Docker / Podman socket mount
 		mountsSock := false
 		for _, m := range c.Mounts {
-			if strings.Contains(m.Source, "docker.sock") {
+			if strings.Contains(m.Source, "docker.sock") || strings.Contains(m.Source, "podman.sock") {
 				mountsSock = true
 				break
 			}
 		}
 		if !mountsSock {
 			for _, b := range c.HostConfig.Binds {
-				if strings.Contains(b, "docker.sock") {
+				if strings.Contains(b, "docker.sock") || strings.Contains(b, "podman.sock") {
 					mountsSock = true
 					break
 				}
