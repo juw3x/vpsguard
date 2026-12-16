@@ -40,7 +40,13 @@ func Run(sys Sys, checkers []Checker, opts Options) Report {
 }
 
 func collectHostInfo(sys Sys) HostInfo {
-	hostname, _ := os.Hostname()
+	hostname := ""
+	if out, err := sys.RunCommand("hostname"); err == nil && out != "" {
+		hostname = strings.TrimSpace(out)
+	}
+	if hostname == "" {
+		hostname, _ = os.Hostname()
+	}
 	if hostname == "" {
 		hostname = "unknown"
 	}
@@ -60,11 +66,16 @@ func collectHostInfo(sys Sys) HostInfo {
 		kernel = out
 	}
 
+	arch := runtime.GOARCH
+	if out, err := sys.RunCommand("uname", "-m"); err == nil && out != "" {
+		arch = out
+	}
+
 	return HostInfo{
 		Hostname: hostname,
 		OS:       osName,
 		Kernel:   kernel,
-		Arch:     runtime.GOARCH,
+		Arch:     arch,
 		IsRoot:   sys.EffectiveUID() == 0,
 	}
 }

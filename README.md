@@ -23,9 +23,9 @@ Single static Go binary. Read-only by design. Scans your server in under 2 secon
   - **Users & Cron**: Non-root `UID 0` accounts, empty passwords in `/etc/shadow`, `/etc/shadow` permissions, `NOPASSWD: ALL` sudoers rules, world-writable system cron files.
   - **Bruteforce & Updates**: Active `fail2ban`/`crowdsec`/`sshguard`, `unattended-upgrades`/`dnf-automatic`.
   - **Kernel Hardening**: `tcp_syncookies`, full ASLR (`randomize_va_space`), ICMP redirects.
-- **Docker (`docker`)**
+- **Docker & Podman (`docker`)**
   - **UFW Bypass Detection**: Flags container ports published on `0.0.0.0` (which bypass UFW via iptables).
-  - **Host Escape Vectors**: `--privileged` containers, `/var/run/docker.sock` mounts, `host` network/PID/IPC namespaces.
+  - **Host Escape Vectors**: `--privileged` containers, `/var/run/docker.sock` & `podman.sock` mounts, `host` network/PID/IPC namespaces.
   - **Container Hygiene**: Containers running as `root`, missing memory limits, `daemon.json` log rotation & `no-new-privileges`.
   - **Secret Leakage**: Flags sensitive variable names (`PASSWORD`, `SECRET`, `TOKEN`, `API_KEY`) in container env — **without ever printing values**.
 - **Web & TLS (`web`)**
@@ -64,9 +64,15 @@ go build -o vpsguard ./cmd/vpsguard
 sudo ./vpsguard
 ```
 
-### Generate HTML, JSON & remediation script
+### Agentless remote audit over SSH (from Windows / macOS / Linux)
+Audit any remote VPS without uploading or installing anything on the server:
 ```bash
-sudo ./vpsguard --html audit-report.html --json audit-report.json --fix-script fix.sh
+vpsguard --ssh root@your-vps.example.com --html audit-report.html
+```
+
+### Generate HTML, JSON, Markdown, SARIF & remediation script
+```bash
+sudo ./vpsguard --html audit.html --md audit.md --sarif vpsguard.sarif --fix-script fix.sh
 ```
 
 ### Preview on any OS (Demo mode)
@@ -86,9 +92,11 @@ sudo ./vpsguard --fail-under 80 --json -
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--modules` | `linux,docker,web` | Comma-separated modules (`linux`, `docker`, `web`) |
+| `--ssh <target>` | — | Agentless remote audit over SSH (e.g. `root@1.2.3.4` or `~/.ssh/config` alias) |
 | `--html <file>` | — | Export self-contained dark-mode HTML report |
 | `--md <file>` | — | Export GitHub-flavored Markdown report |
 | `--json <file>` | — | Export JSON report (use `-` for stdout) |
+| `--sarif <file>` | — | Export SARIF 2.1.0 report for GitHub Code Scanning |
 | `--fix-script <file>` | — | Generate reviewable bash remediation script |
 | `--all` | `false` | Show passed & skipped checks in terminal output |
 | `--fail-under <n>` | `0` | Exit with code `1` if score is below `<n>` |
@@ -103,10 +111,10 @@ sudo ./vpsguard --fail-under 80 --json -
 - [x] Linux VPS core checks (SSH, Firewall, Ports, Users, Bruteforce, Updates, Kernel)
 - [x] Docker daemon & container checks (UFW bypass, `docker.sock`, privileged, env secrets, limits)
 - [x] Web & TLS checks (Nginx, Caddyfile, Let's Encrypt cert expiry)
-- [x] Terminal, JSON, HTML, Markdown reports & `--fix-script` remediation generator
-- [ ] Podman container audit support ([#3](https://github.com/juw3x/vpsguard/issues/3))
-- [ ] SARIF output for GitHub Code Scanning ([#4](https://github.com/juw3x/vpsguard/issues/4))
-- [ ] Multi-server fleet mode (SSH inventory scan + consolidated dashboard)
+- [x] Podman container audit support ([#3](https://github.com/juw3x/vpsguard/issues/3))
+- [x] Terminal, JSON, HTML, Markdown, SARIF 2.1.0 ([#4](https://github.com/juw3x/vpsguard/issues/4)) & `--fix-script`
+- [x] Agentless remote SSH audit (`--ssh user@host`)
+- [ ] Multi-server SSH fleet inventory (`--hosts hosts.txt`) + consolidated dashboard
 
 ## Contributing & License
 

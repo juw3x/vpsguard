@@ -18,9 +18,11 @@ var version = "v0.1.0"
 func main() {
 	var (
 		modulesFlag = flag.String("modules", "linux,docker,web", "Comma-separated modules to run (linux,docker,web)")
+		sshTarget   = flag.String("ssh", "", "Audit a remote Linux host over SSH without installing vpsguard (e.g. root@1.2.3.4)")
 		jsonOut     = flag.String("json", "", "Write JSON report to file (use '-' for stdout)")
 		htmlOut     = flag.String("html", "", "Write self-contained HTML report to file")
 		mdOut       = flag.String("md", "", "Write GitHub-flavored Markdown report to file")
+		sarifOut    = flag.String("sarif", "", "Write SARIF 2.1.0 report for GitHub Code Scanning")
 		fixOut      = flag.String("fix-script", "", "Generate a reviewable bash remediation script")
 		showAll     = flag.Bool("all", false, "Show passed and skipped checks in terminal output")
 		noColor     = flag.Bool("no-color", false, "Disable ANSI colors in terminal output")
@@ -35,7 +37,8 @@ func main() {
 		flag.PrintDefaults()
 		fmt.Fprintf(os.Stderr, "\nExamples:\n")
 		fmt.Fprintf(os.Stderr, "  sudo vpsguard\n")
-		fmt.Fprintf(os.Stderr, "  sudo vpsguard --html audit-report.html --json audit.json\n")
+		fmt.Fprintf(os.Stderr, "  vpsguard --ssh root@my-vps.com --html audit-report.html\n")
+		fmt.Fprintf(os.Stderr, "  sudo vpsguard --html audit-report.html --json audit.json --sarif vpsguard.sarif\n")
 		fmt.Fprintf(os.Stderr, "  sudo vpsguard --modules docker --fail-under 80\n")
 		fmt.Fprintf(os.Stderr, "  vpsguard --demo --html demo-report.html\n")
 	}
@@ -65,7 +68,11 @@ func main() {
 			web.TLSChecker{},
 			web.CaddyChecker{},
 		}
-		rep = audit.Run(audit.NewRealSys(), checkers, audit.Options{
+		var sys audit.Sys = audit.NewRealSys()
+		if *sshTarget != "" {
+			sys = audit.NewSSHRemoteSys(*sshTarget)
+		}
+		rep = audit.Run(sys, checkers, audit.Options{
 			Version: version,
 			Modules: enabled,
 		})
@@ -109,6 +116,16 @@ func main() {
 		}
 		if *jsonOut != "-" {
 			fmt.Printf("  Saved Markdown report -> %s\n", *mdOut)
+		}
+	}
+
+	if *sarifOut != "" {
+		if err := writeSARIFFile(*sarifOut, rep); err != nil {
+			fmt.Fprintf(os.Stderr, "error writing SARIF file: %v\n", err)
+			os.Exit(2)
+		}
+		if *jsonOut != "-" {
+			fmt.Printf("  Saved SARIF report -> %s\n", *sarifOut)
 		}
 	}
 
@@ -163,6 +180,15 @@ func writeMDFile(path string, rep audit.Report) error {
 	}
 	defer f.Close()
 	return report.WriteMarkdown(f, rep)
+}
+
+func writeSARIFFile(path string, rep audit.Report) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return report.WriteSARIF(f, rep)
 }
 
 func writeFixFile(path string, rep audit.Report) error {
